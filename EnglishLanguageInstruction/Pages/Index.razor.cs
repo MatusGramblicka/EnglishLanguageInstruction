@@ -14,7 +14,10 @@ public partial class Index : IDisposable
     // Kept as "MyKey" so the position saved by older versions is still read.
     private const string PositionStorageKey = "MyKey";
 
-    private static readonly string[] Speeds = { "0.8", "0.9", "1.0", "1.1", "1.2" };
+    private const string SpeedPreferenceKey = "Speed";
+    private const string DefaultSpeed = "1.0";
+
+    private static readonly string[] Speeds = { "0.8", "0.9", DefaultSpeed, "1.1", "1.2" };
 
     [Inject] private IAudioPlayer Audio { get; set; } = default!;
 
@@ -22,7 +25,7 @@ public partial class Index : IDisposable
     private Book? _book;
     private int _pageIndex;
     private int _sentenceIndex;
-    private string _speed = "1.0";
+    private string _speed = DefaultSpeed;
     private bool _showTranslation;
     private string? _error;
 
@@ -37,7 +40,11 @@ public partial class Index : IDisposable
             ? Enumerable.Empty<int>()
             : Enumerable.Range(0, _book.Pages.Count).Where(HasSentences);
 
-    protected override Task OnInitializedAsync() => InitializeAsync();
+    protected override Task OnInitializedAsync()
+    {
+        _speed = LoadSpeed();
+        return InitializeAsync();
+    }
 
     private async Task InitializeAsync()
     {
@@ -193,6 +200,14 @@ public partial class Index : IDisposable
     {
         _speed = e.Value?.ToString() ?? _speed;
         Audio.SetSpeed(ParseSpeed(_speed));
+        Preferences.Default.Set(SpeedPreferenceKey, _speed);
+    }
+
+    /// <summary>The speed chosen last time, or 1.0 if none was saved or it is no longer in the list.</summary>
+    private static string LoadSpeed()
+    {
+        var saved = Preferences.Default.Get(SpeedPreferenceKey, DefaultSpeed);
+        return Speeds.Contains(saved) ? saved : DefaultSpeed;
     }
 
     private void PlayCurrent()
